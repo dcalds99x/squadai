@@ -27,14 +27,14 @@ them aligned to the container's left edge.
 
 ## Header
 
-```tsx
+```html
 <header className="page-header">
   <div className="page-heading">
-    <span className="page-eyebrow">Marketing</span> {/* optional */}
+    <span className="page-eyebrow">Marketing</span>  <!-- optional -->
     <h1 className="page-title">Content & SEO</h1>
     <p className="page-intro">One or two sentences.</p>
   </div>
-  {/* actions on the right */}
+  <!-- actions on the right -->
 </header>
 ```
 
