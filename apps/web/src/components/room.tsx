@@ -2,6 +2,7 @@ import { type AvatarSpec, formatList, type Locale } from "@squadai/core";
 import { Avatar } from "@squadai/ui";
 import Link from "next/link";
 import { getLocale, getTranslations } from "next-intl/server";
+import type { ReactNode } from "react";
 import { formatTime } from "@/lib/format";
 import { RoomComposer } from "./room-composer";
 import { type Activity, RoomFeed, RoomLiveProvider } from "./room-live";
@@ -26,6 +27,7 @@ export async function Room({
   agents,
   activity,
   userName,
+  headerAction,
 }: {
   teamId: string;
   messages: RoomMessage[];
@@ -36,6 +38,8 @@ export async function Room({
   /** Agents working on a step right now, and on what. */
   activity: Activity[];
   userName: string;
+  /** A control on the room's header, e.g. the fold button. */
+  headerAction?: ReactNode;
 }) {
   const [t, locale] = await Promise.all([getTranslations("room"), getLocale()]);
   const words: MessageWords = {
@@ -57,12 +61,15 @@ export async function Room({
         aria-label={t("label")}
         className="flex max-h-[80vh] max-w-full flex-[1_1_340px] flex-col border-line border-l bg-surface lg:max-h-none lg:min-h-0 lg:w-[360px] lg:max-w-none lg:flex-none"
       >
-        <div className="flex flex-col gap-0.5 border-[#EEF0F6] border-b px-5 py-[18px]">
-          <strong>{t("label")}</strong>
-          <span className="text-[13px] text-subtle">
-            {t("people", { count: people })}
-            {working.length > 0 ? t("working", { names: formatList(working, locale) }) : ""}
-          </span>
+        <div className="flex items-start gap-2 border-[#EEF0F6] border-b px-5 py-[18px]">
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <strong>{t("label")}</strong>
+            <span className="text-[13px] text-subtle">
+              {t("people", { count: people })}
+              {working.length > 0 ? t("working", { names: formatList(working, locale) }) : ""}
+            </span>
+          </div>
+          {headerAction}
         </div>
         {/* Reversed column: the scroll starts at the newest message, like any chat. */}
         <RoomFeed activity={activity} userName={userName} teamId={teamId}>

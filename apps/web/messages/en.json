@@ -178,6 +178,70 @@
       "confirm": "Remove team",
       "keep": "Keep team",
       "working": "Removing…"
+    },
+    "metrics": {
+      "deliveredWeek": "Delivered · 7 days",
+      "firstPass": "Approved first pass",
+      "waiting": "Waiting for you",
+      "spend": "Spend this month"
+    },
+    "status": {
+      "working": "{count} working",
+      "idle": "Idle"
+    },
+    "tabs": {
+      "label": "Team views",
+      "board": "Board",
+      "flows": "How we work",
+      "members": "Members"
+    },
+    "lead": "Lead",
+    "roomOpen": "Room",
+    "roomFold": "Fold the room",
+    "board": {
+      "label": "Deliveries",
+      "columns": {
+        "queued": "Queued",
+        "working": "Working",
+        "needsYou": "Needs you",
+        "done": "Done"
+      },
+      "empty": {
+        "queued": "New requests wait here for a moment.",
+        "working": "Nothing in progress.",
+        "needsYou": "Nothing needs you.",
+        "done": "Approved work is kept here."
+      },
+      "versions": "{count, plural, one {# version} other {# versions}}",
+      "now": "{agent} · {step}",
+      "starting": "Starting…",
+      "progress": "Progress",
+      "queued": "Starts in a moment",
+      "stuck": "The team got stuck.",
+      "checkpoint": "Wants your OK to go on",
+      "tool": "Wants to use a tool",
+      "review": "Ready for your review",
+      "firstPass": "Approved first pass",
+      "afterChanges": "Approved after {count, plural, one {# change} other {# changes}}",
+      "moreDone": "{count} more in the history"
+    },
+    "stepKinds": {
+      "research": "researching",
+      "draft": "writing",
+      "review": "reviewing",
+      "discussion": "talking it over",
+      "summary": "summing up",
+      "contribution": "on their part",
+      "synthesis": "putting it together",
+      "triage": "planning",
+      "plan": "planning",
+      "checkpoint": "waiting for you"
+    },
+    "peek": {
+      "close": "Close",
+      "open": "Open full page",
+      "noVersion": "The team is still working. The text shows up here as soon as the first version is ready.",
+      "team": "the team"
     }
   },
   "room": {

@@ -314,15 +314,19 @@ scripts/       Screenshot automation
 
 ## Roadmap
 
-| Phase           | Scope                                                                                 | Status |
-| --------------- | ------------------------------------------------------------------------------------- | ------ |
-| 0. Foundation   | Monorepo, CI, Docker, schema, auth, design system                                     | ✅     |
-| 1. Core loop    | Providers, requests, live room, versioned deliveries, approvals                       | ✅     |
-| 2. Real teams   | Coordinator/parallel modes, handoffs, router, budgets, fallback models                | ✅     |
-| 3. Integrations | Tools, MCP, GitHub, Notion, enforced permissions, audit log                           | ✅     |
-| 3.5 Feedback    | Model picker, free-form requests, team scope, fluid flows (loops, talks, checkpoints) | ✅     |
-| 4. Reliability  | Evals in CI, OpenTelemetry traces, crash-resume test, load tests, Playwright E2E      | ✅     |
-| 5. Showcase     | Public demo, deployment case study, video                                             | next   |
+| Phase             | Scope                                                                                 | Status      |
+| ----------------- | ------------------------------------------------------------------------------------- | ----------- |
+| 0. Foundation     | Monorepo, CI, Docker, schema, auth, design system                                     | ✅          |
+| 1. Core loop      | Providers, requests, live room, versioned deliveries, approvals                       | ✅          |
+| 2. Real teams     | Coordinator/parallel modes, handoffs, router, budgets, fallback models                | ✅          |
+| 3. Integrations   | Tools, MCP, GitHub, Notion, enforced permissions, audit log                           | ✅          |
+| 3.5 Feedback      | Model picker, free-form requests, team scope, fluid flows (loops, talks, checkpoints) | ✅          |
+| 4. Reliability    | Evals in CI, OpenTelemetry traces, crash-resume test, load tests, Playwright E2E      | ✅          |
+| 5. Showcase       | Public demo, deployment case study, video                                             | in progress |
+| 6. Foundations    | One grid, new sidebar, streaming answers                                              | ✅          |
+| 7. Team workspace | Board, peek panel, docked request box, folding room                                   | ✅          |
+| 8. Custom teams   | Agent library, team builder, flow and scope editors, more ready-made teams            | next        |
+| 9. Teams together | Connections between teams, company map and goals, suggestions from agents             | planned     |
 
 ## Documentation
 

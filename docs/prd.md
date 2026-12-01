@@ -88,10 +88,29 @@ count as much as features.
 | 3.5 Feedback round | Model picker, free-form requests, scope guardrails, fluid flows                                  | ✅          |
 | 4. Reliability     | Evals in CI, OpenTelemetry traces, crash-resume test, load tests, Playwright E2E, no double runs | ✅          |
 | 5. Showcase        | Public demo, deployment case study, video                                                        | in progress |
+| 6. Foundations     | One grid, new sidebar, streaming answers                                                         | ✅          |
+| 7. Team workspace  | Board, peek panel, docked request box, folding room                                              | ✅          |
+| 8. Custom teams    | Agent library, team builder, flow and scope editors, more ready-made teams                       | next        |
+| 9. Teams together  | Connections between teams, company map and goals, suggestions from agents                        | planned     |
 
 ## 6. Change log
 
 Newest first. Each entry says what changed and why.
+
+### 2026-11-27 · Phase 7: the team workspace
+
+The team page now works like a chat app ([design canvas](https://claude.ai/artifact/SiucTQH9mrPfT3FK1zSztA), board 1).
+
+| Item        | What changed                                                                                                                                                                                 |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Header      | Department, name, a live status ("2 working" / "Idle"), the team's people as an avatar stack, and four numbers: delivered in 7 days, approved first pass, waiting for you, spend this month. |
+| Tabs        | Board, How we work (the flow diagrams) and Members (with the lead marked), kept in the URL.                                                                                                  |
+| Board       | Queued → Working → Needs you → Done. Working cards show who is doing which step and a progress bar; Needs you cards carry the action (Go on, Allow, Try again, or review).                   |
+| Request box | Docked at the bottom like a chat box: Enter sends, Shift+Enter adds a line, delivery types as chips.                                                                                         |
+| Room        | A side panel that folds into a slim strip (remembered); folded, it keeps receiving live text.                                                                                                |
+| Peek        | A card opens the delivery in a panel over the team: latest version, live draft, approve or ask for changes; Esc closes it; the full page is one click away.                                  |
+
+Checked on 2026-11-30 against a real database and in the browser. Found and fixed: team pages crashed on the metrics query; a second Enter sent a request twice; "Waiting for you" left out checkpoints, tool requests and failures; a bad delivery id in the URL broke the page; the delivery type stayed picked after sending. Each has a test. Also tidied: the "sent" notice goes away, card buttons don't break their labels, and the peek's header fits phones.
 
 ### 2026-11-27 · Phase 6: foundations (grid, sidebar, streaming)
 

@@ -23,11 +23,14 @@ export function RequestForm({
   defaultTeamId,
   stay = false,
   placeholder,
+  docked = false,
 }: {
   teams: TeamOption[];
   defaultTeamId?: string;
   stay?: boolean;
   placeholder?: string;
+  /** The chat-style box docked under the team's board: compact, Enter sends. */
+  docked?: boolean;
 }) {
   const t = useTranslations("requestForm");
   const tc = useTranslations("common");
@@ -38,9 +41,17 @@ export function RequestForm({
   // Controlled, so the text survives a refusal and can be sent to another team.
   const [prompt, setPrompt] = useState("");
   const playbook = team?.playbooks.find((p) => p.id === playbookId);
+  const [showSent, setShowSent] = useState(false);
   useEffect(() => {
-    if (state.ok) setPrompt("");
-  }, [state]);
+    if (!state.ok) return;
+    setPrompt("");
+    setShowSent(true);
+    if (!docked) return;
+    // A chat box starts fresh after each message, and its notice doesn't linger.
+    setPlaybookId(TEAM_DECIDES);
+    const timer = setTimeout(() => setShowSent(false), 4000);
+    return () => clearTimeout(timer);
+  }, [state, docked]);
 
   if (teams.length === 0) {
     return <p className="text-muted">{t("noTeams")}</p>;
@@ -65,14 +76,22 @@ export function RequestForm({
         name="prompt"
         required
         minLength={5}
-        rows={3}
+        rows={docked ? 2 : 3}
         value={prompt}
         onChange={(e) => setPrompt(e.target.value)}
+        onKeyDown={(e) => {
+          // Docked, it behaves like a chat box: Enter sends, Shift+Enter adds a line.
+          if (docked && e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            // requestSubmit ignores the disabled button, so a second Enter must not send twice.
+            if (!pending) e.currentTarget.form?.requestSubmit();
+          }
+        }}
         placeholder={placeholder ?? t("placeholder")}
-        className="resize-y bg-transparent text-[17px] leading-relaxed outline-none"
+        className={`bg-transparent leading-relaxed outline-none ${docked ? "field-sizing-content max-h-48 min-h-12 resize-none text-[15px]" : "resize-y text-[17px]"}`}
       />
-      <div className="flex flex-col gap-2.5 rounded-2xl bg-brand-wash p-3">
-        <div className="flex flex-wrap items-end gap-3">
+      <div className={`flex flex-col gap-2.5 ${docked ? "" : "rounded-2xl bg-brand-wash p-3"}`}>
+        <div className={`flex flex-wrap gap-3 ${docked ? "items-center" : "items-end"}`}>
           {!defaultTeamId && (
             <label className="flex flex-col gap-1 text-xs font-semibold text-muted">
               {t("team")}
@@ -95,7 +114,9 @@ export function RequestForm({
           )}
           {defaultTeamId && <input type="hidden" name="teamId" value={teamId} />}
           <fieldset className="m-0 flex min-w-0 flex-[1_1_260px] flex-col gap-1.5 border-0 p-0">
-            <legend className="mb-1.5 text-xs font-semibold text-muted">{t("kind")}</legend>
+            <legend className={docked ? "sr-only" : "mb-1.5 text-xs font-semibold text-muted"}>
+              {t("kind")}
+            </legend>
             <div className="flex flex-wrap gap-1.5">
               <label className={chip(playbookId === TEAM_DECIDES)}>
                 <input
@@ -124,15 +145,38 @@ export function RequestForm({
               ))}
             </div>
           </fieldset>
-          <button
-            type="submit"
-            disabled={pending}
-            className="h-11 rounded-xl bg-brand px-5 font-semibold text-white transition hover:bg-brand-strong disabled:opacity-60"
-          >
-            {pending ? tc("sending") : t("submit")}
-          </button>
+          {docked ? (
+            <button
+              type="submit"
+              disabled={pending || prompt.trim().length < 5}
+              aria-label={t("submit")}
+              title={t("submit")}
+              className="ml-auto grid size-10 shrink-0 place-items-center rounded-xl bg-brand text-white transition hover:bg-brand-strong active:scale-95 disabled:opacity-40"
+            >
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                aria-hidden="true"
+                className={pending ? "animate-pulse" : undefined}
+              >
+                <path d="M12 19V5m-6 6 6-6 6 6" />
+              </svg>
+            </button>
+          ) : (
+            <button
+              type="submit"
+              disabled={pending}
+              className="h-11 rounded-xl bg-brand px-5 font-semibold text-white transition hover:bg-brand-strong disabled:opacity-60"
+            >
+              {pending ? tc("sending") : t("submit")}
+            </button>
+          )}
         </div>
-        <span className="text-sm text-muted">
+        <span className={`text-muted ${docked ? "text-xs" : "text-sm"}`}>
           {playbook ? playbook.description : t("teamDecidesHint")}
         </span>
       </div>
@@ -174,7 +218,7 @@ export function RequestForm({
           {state.error}
         </p>
       )}
-      {state.ok && state.message && (
+      {state.ok && state.message && showSent && (
         <p role="status" className="rounded-xl bg-ok-soft px-3 py-2 text-sm text-ok">
           {state.message}
         </p>
