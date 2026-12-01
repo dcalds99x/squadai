@@ -23,7 +23,7 @@ test.afterAll(async () => {
 /** Types a request on a team page and sends it, with "Team decides" or a delivery type. */
 async function ask(prompt: string, kind?: string) {
   await page.getByPlaceholder(/What can the .* team do for you\?/).fill(prompt);
-  if (kind) await page.getByText(kind, { exact: true }).first().click();
+  if (kind) await page.locator("form").getByText(kind, { exact: true }).first().click();
   await page.getByRole("button", { name: "Ask the team" }).click();
 }
 
@@ -72,9 +72,52 @@ test("approves the delivery", async () => {
   await expect(page.getByText(/Delivered\./).first()).toBeVisible();
 });
 
+test("the board shows it done, and the card opens over the team", async () => {
+  await page.goto("/teams/content-seo");
+  const done = page
+    .getByRole("region", { name: "Deliveries" })
+    .getByRole("article")
+    .filter({ hasText: "Approved first pass" });
+  await done.getByRole("link", { name: /launch email/i }).click();
+  await expect(page.getByRole("link", { name: "Open full page" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("link", { name: "Open full page" })).toHaveCount(0);
+
+  // A made-up delivery in the URL is ignored instead of breaking the page.
+  await page.goto("/teams/content-seo?peek=not-a-delivery");
+  await expect(page.getByRole("heading", { name: "Content & SEO", level: 1 })).toBeVisible();
+});
+
+test("folds the room and remembers it", async () => {
+  await page.goto("/teams/content-seo");
+  await page.getByRole("button", { name: "Fold the room" }).click();
+  await expect(page.getByRole("complementary", { name: "Team room" })).toBeHidden();
+  await page.reload();
+  await page.getByRole("button", { name: "Room", exact: true }).click();
+  await expect(page.getByRole("complementary", { name: "Team room" })).toBeVisible();
+});
+
+test("Enter twice in the docked box sends one request", async () => {
+  await page.goto("/teams/content-seo");
+  const cards = page.getByRole("region", { name: "Deliveries" }).getByRole("article");
+  const before = await cards.count();
+  const box = page.getByPlaceholder(/What can the .* team do for you?/);
+  await box.fill("A short post about rooftop tomatoes");
+  await box.dispatchEvent("keydown", { key: "Enter" });
+  await box.dispatchEvent("keydown", { key: "Enter" });
+  await expect(box).toHaveValue("");
+  await expect(cards).toHaveCount(before + 1);
+  await page.waitForTimeout(2000);
+  await expect(cards).toHaveCount(before + 1);
+});
+
 test("stops at a checkpoint until you say go on", async () => {
   await page.goto("/teams/content-seo");
   await ask("A case study about a bakery that doubled online orders", "Case study");
+  // After sending, the box starts fresh.
+  await expect(page.getByText("Request sent.")).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Team decides" })).toBeChecked();
+  await expect(page.getByText("Request sent.")).toHaveCount(0);
   await page.goto("/waiting");
   await expect(page.getByText("wants your OK before the team goes on")).toBeVisible();
   await page.getByRole("button", { name: "Go on" }).click();

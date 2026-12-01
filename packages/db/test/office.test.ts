@@ -12,10 +12,21 @@ import {
   getOfficeMetrics,
   getPrimaryWorkspace,
   getSidebar,
+  getTeamBoard,
   getTeamsWithAgents,
   hireTeam,
 } from "../src/index.ts";
-import { agent, agentToolPolicy, message, room, user, workspace } from "../src/schema/index.ts";
+import {
+  agent,
+  agentToolPolicy,
+  approval,
+  delivery,
+  message,
+  request,
+  room,
+  user,
+  workspace,
+} from "../src/schema/index.ts";
 
 const url = process.env.DATABASE_URL;
 
@@ -75,6 +86,73 @@ describe.skipIf(!url)("office (Postgres)", () => {
     expect(metrics.firstPassRate).toBeNull();
     expect(metrics.waitingOnYou).toBe(0);
     expect(metrics.budgetCents).toBe(10_000);
+  });
+
+  it("reads a team's board, and counts what waits on the person", async () => {
+    const ws = await getPrimaryWorkspace(db, userId);
+    const workspaceId = ws?.id as string;
+    const [first] = await getTeamsWithAgents(db, workspaceId);
+    const slug = first?.slug as string;
+
+    const empty = await getTeamBoard(db, workspaceId, slug);
+    expect(empty?.deliveries).toEqual([]);
+    expect(empty?.metrics).toEqual({
+      deliveredWeek: 0,
+      firstPassRate: null,
+      waiting: 0,
+      spendMicros: 0,
+    });
+
+    const teamId = empty?.id as string;
+    const add = async (
+      status: "in_progress" | "awaiting_approval" | "delivered" | "cancelled",
+      more: Partial<typeof delivery.$inferInsert> = {},
+      requestStatus: typeof request.$inferInsert.status = "running",
+    ) => {
+      const [req] = await db
+        .insert(request)
+        .values({
+          workspaceId,
+          teamId,
+          prompt: "A test request",
+          status: requestStatus,
+          requestedBy: userId,
+        })
+        .returning({ id: request.id });
+      const [row] = await db
+        .insert(delivery)
+        .values({
+          teamId,
+          requestId: req?.id as string,
+          title: status,
+          kind: "Test",
+          status,
+          ...more,
+        })
+        .returning({ id: delivery.id });
+      return row?.id as string;
+    };
+    await add("delivered", { deliveredAt: new Date() });
+    await add("delivered", {
+      deliveredAt: new Date(Date.now() - 30 * 86_400_000),
+      adjustmentCount: 1,
+    });
+    await add("awaiting_approval");
+    await add("in_progress", {}, "failed");
+    await add("in_progress");
+    await add("cancelled", {}, "failed");
+    const paused = await add("in_progress");
+    await db.insert(approval).values({
+      workspaceId,
+      deliveryId: paused,
+      kind: "checkpoint",
+      question: "Go on?",
+      status: "pending",
+    });
+
+    const board = await getTeamBoard(db, workspaceId, slug);
+    expect(board?.metrics).toMatchObject({ deliveredWeek: 1, firstPassRate: 0.5, waiting: 3 });
+    expect(board?.deliveries.find((d) => d.id === paused)?.pendingKind).toBe("checkpoint");
   });
 });
 

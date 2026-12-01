@@ -8,9 +8,12 @@ import { decideToolAction } from "@/app/(office)/actions-tools";
 export function ToolDecision({
   approvalId,
   checkpoint = false,
+  compact = false,
 }: {
   approvalId: string;
   checkpoint?: boolean;
+  /** Smaller buttons, for narrow cards on the board. */
+  compact?: boolean;
 }) {
   const t = useTranslations("waiting");
   const [pending, start] = useTransition();
@@ -20,14 +23,15 @@ export function ToolDecision({
       const result = await decideToolAction(approvalId, allow);
       setError(result.error ?? null);
     });
+  const size = compact ? "h-9 px-3 text-[13px]" : "h-11 px-4 text-sm";
   return (
     <div className="flex flex-col items-end gap-1">
-      <div className="flex gap-2">
+      <div className="flex flex-wrap justify-end gap-2">
         <button
           type="button"
           disabled={pending}
           onClick={() => decide(false)}
-          className="h-11 rounded-xl border border-line-strong bg-surface px-4 text-sm font-semibold disabled:opacity-60"
+          className={`${size} whitespace-nowrap rounded-xl border border-line-strong bg-surface font-semibold disabled:opacity-60`}
         >
           {checkpoint ? t("stop") : t("deny")}
         </button>
@@ -35,7 +39,7 @@ export function ToolDecision({
           type="button"
           disabled={pending}
           onClick={() => decide(true)}
-          className="h-11 rounded-xl bg-brand px-4 text-sm font-semibold text-white disabled:opacity-60"
+          className={`${size} whitespace-nowrap rounded-xl bg-brand font-semibold text-white disabled:opacity-60`}
         >
           {pending ? "…" : checkpoint ? t("continue") : t("allow")}
         </button>

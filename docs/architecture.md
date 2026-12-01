@@ -145,11 +145,15 @@ When there is no data yet, a metric shows "—" and says when it will appear, ra
 
 ## Roadmap
 
-| Phase           | Scope                                                                                                                                  | Status                   |
-| --------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
-| 0. Foundation   | Monorepo, CI, Docker, schema, auth, Aurora shell, team catalog, worker                                                                 | ✅                       |
-| 1. Core loop    | Provider setup with encrypted keys, hire a team, agent profile, sequential playbooks, deliveries with versions and approval, live room | ✅                       |
-| 2. Real teams   | Coordinator and parallel modes, handoffs between teams, request router, live metrics, budgets, fallback models                         | ✅                       |
-| 3. Integrations | MCP tools (web search, GitHub, Notion, Google Docs), enforced permissions, audit views                                                 | ✅ (Google Docs pending) |
-| 4. Reliability  | Evals in CI, OpenTelemetry traces, resume after crash, load tests                                                                      |                          |
-| 5. Showcase     | Public demo, deployment case study, video                                                                                              |                          |
+| Phase             | Scope                                                                                                                                  | Status                   |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
+| 0. Foundation     | Monorepo, CI, Docker, schema, auth, Aurora shell, team catalog, worker                                                                 | ✅                       |
+| 1. Core loop      | Provider setup with encrypted keys, hire a team, agent profile, sequential playbooks, deliveries with versions and approval, live room | ✅                       |
+| 2. Real teams     | Coordinator and parallel modes, handoffs between teams, request router, live metrics, budgets, fallback models                         | ✅                       |
+| 3. Integrations   | MCP tools (web search, GitHub, Notion, Google Docs), enforced permissions, audit views                                                 | ✅ (Google Docs pending) |
+| 4. Reliability    | Evals in CI, OpenTelemetry traces, resume after crash, load tests                                                                      | ✅                       |
+| 5. Showcase       | Public demo, deployment case study, video                                                                                              | in progress              |
+| 6. Foundations    | One grid, new sidebar, streaming answers                                                                                               | ✅                       |
+| 7. Team workspace | Board, peek panel, docked request box, folding room                                                                                    | ✅                       |
+| 8. Custom teams   | Agent library, team builder, flow and scope editors, more ready-made teams                                                             | next                     |
+| 9. Teams together | Connections between teams, company map and goals, suggestions from agents                                                              | planned                  |

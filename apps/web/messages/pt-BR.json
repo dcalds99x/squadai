@@ -178,6 +178,70 @@
       "confirm": "Remover time",
       "keep": "Manter time",
       "working": "Removendo…"
+    },
+    "metrics": {
+      "deliveredWeek": "Entregues · 7 dias",
+      "firstPass": "Aprovadas de primeira",
+      "waiting": "Esperando você",
+      "spend": "Gasto no mês"
+    },
+    "status": {
+      "working": "{count} trabalhando",
+      "idle": "Livre"
+    },
+    "tabs": {
+      "label": "Vistas do time",
+      "board": "Quadro",
+      "flows": "Como trabalhamos",
+      "members": "Pessoas"
+    },
+    "lead": "Lidera",
+    "roomOpen": "Sala",
+    "roomFold": "Recolher a sala",
+    "board": {
+      "label": "Entregas",
+      "columns": {
+        "queued": "Na fila",
+        "working": "Em andamento",
+        "needsYou": "Precisa de você",
+        "done": "Concluídas"
+      },
+      "empty": {
+        "queued": "Pedidos novos esperam aqui por um instante.",
+        "working": "Nada em andamento.",
+        "needsYou": "Nada precisa de você.",
+        "done": "O trabalho aprovado fica guardado aqui."
+      },
+      "versions": "{count, plural, one {# versão} other {# versões}}",
+      "now": "{agent} · {step}",
+      "starting": "Começando…",
+      "progress": "Andamento",
+      "queued": "Começa em instantes",
+      "stuck": "O time travou.",
+      "checkpoint": "Quer o seu OK para seguir",
+      "tool": "Quer usar uma ferramenta",
+      "review": "Pronta para você revisar",
+      "firstPass": "Aprovada de primeira",
+      "afterChanges": "Aprovada depois de {count, plural, one {# ajuste} other {# ajustes}}",
+      "moreDone": "Mais {count} no histórico"
+    },
+    "stepKinds": {
+      "research": "pesquisando",
+      "draft": "escrevendo",
+      "review": "revisando",
+      "discussion": "conversando",
+      "summary": "resumindo",
+      "contribution": "na sua parte",
+      "synthesis": "juntando tudo",
+      "triage": "planejando",
+      "plan": "planejando",
+      "checkpoint": "esperando você"
+    },
+    "peek": {
+      "close": "Fechar",
+      "open": "Abrir página inteira",
+      "noVersion": "O time ainda está trabalhando. O texto aparece aqui assim que a primeira versão ficar pronta.",
+      "team": "o time"
     }
   },
   "room": {

@@ -182,6 +182,36 @@ export async function getTeamBoard(db: DbOrTx, workspaceId: string, slug: string
           string | null
         >`(select ${run.error} from ${run} where ${run.requestId} = ${request.id} order by ${run.createdAt} desc limit 1)`,
         versions: sql<number>`(select count(*)::int from ${deliveryVersion} where ${deliveryVersion.deliveryId} = ${delivery.id})`,
+        // Something mid-run waiting on the person: a checkpoint or a tool to allow.
+        pendingKind: sql<"checkpoint" | "tool" | null>`(
+          select ${approval.kind} from ${approval}
+          where ${approval.deliveryId} = ${delivery.id} and ${approval.status} = 'pending'
+            and ${approval.kind} in ('checkpoint', 'tool')
+          order by ${approval.createdAt} desc limit 1)`,
+        pendingId: sql<string | null>`(
+          select ${approval.id} from ${approval}
+          where ${approval.deliveryId} = ${delivery.id} and ${approval.status} = 'pending'
+            and ${approval.kind} in ('checkpoint', 'tool')
+          order by ${approval.createdAt} desc limit 1)`,
+        // Progress of the latest run: steps done out of those planned.
+        stepsDone: sql<number>`(
+          select count(*)::int from ${step}
+          where ${step.runId} = (select ${run.id} from ${run} where ${run.requestId} = ${request.id} order by ${run.createdAt} desc limit 1)
+            and ${step.status} = 'done')`,
+        stepsPlanned: sql<number | null>`coalesce(
+          jsonb_array_length(${request.flow} -> 'steps'),
+          (select jsonb_array_length(${playbook.steps}) from ${playbook} where ${playbook.id} = ${request.playbookId}))`,
+        // The step being worked on now, and by whom.
+        currentAgent: sql<string | null>`(
+          select ${agent.name} from ${step} join ${agent} on ${agent.id} = ${step.agentId}
+          where ${step.runId} = (select ${run.id} from ${run} where ${run.requestId} = ${request.id} order by ${run.createdAt} desc limit 1)
+            and ${step.status} in ('running', 'waiting')
+          order by ${step.position} desc limit 1)`,
+        currentKind: sql<string | null>`(
+          select ${step.input} ->> 'kind' from ${step}
+          where ${step.runId} = (select ${run.id} from ${run} where ${run.requestId} = ${request.id} order by ${run.createdAt} desc limit 1)
+            and ${step.status} in ('running', 'waiting')
+          order by ${step.position} desc limit 1)`,
       })
       .from(delivery)
       .innerJoin(request, eq(request.id, delivery.requestId))
@@ -192,7 +222,8 @@ export async function getTeamBoard(db: DbOrTx, workspaceId: string, slug: string
     getPresence(db, workspaceId),
   ]);
 
-  return { ...t, agents, playbooks, deliveries, messages, presence };
+  const metrics = await getTeamMetrics(db, t.id);
+  return { ...t, agents, playbooks, deliveries, messages, presence, metrics };
 }
 
 export async function getDeliveryPage(db: DbOrTx, workspaceId: string, deliveryId: string) {
@@ -407,4 +438,35 @@ export async function getModelOptions(
     .from(providerCredential)
     .where(eq(providerCredential.workspaceId, workspaceId))
     .orderBy(asc(providerCredential.createdAt));
+}
+
+/** The four numbers on a team's header. */
+export async function getTeamMetrics(db: DbOrTx, teamId: string) {
+  const weekAgo = new Date(Date.now() - 7 * 86_400_000);
+  const [counts] = await db
+    .select({
+      deliveredWeek: sql<number>`count(*) filter (where ${delivery.status} = 'delivered' and ${gte(delivery.deliveredAt, weekAgo)})::int`,
+      delivered: sql<number>`count(*) filter (where ${delivery.status} = 'delivered')::int`,
+      firstPass: sql<number>`count(*) filter (where ${delivery.status} = 'delivered' and ${delivery.adjustmentCount} = 0)::int`,
+      // Everything the board shows under "Needs you": reviews, failures, checkpoints and tools.
+      waiting: sql<number>`count(*) filter (where ${delivery.status} = 'awaiting_approval'
+        or (${delivery.status} = 'in_progress' and (${request.status} = 'failed' or exists (
+          select 1 from ${approval}
+          where ${approval.deliveryId} = ${delivery.id} and ${approval.status} = 'pending'
+            and ${approval.kind} in ('checkpoint', 'tool')))))::int`,
+    })
+    .from(delivery)
+    .innerJoin(request, eq(request.id, delivery.requestId))
+    .where(eq(delivery.teamId, teamId));
+  const [spend] = await db
+    .select({ micros: sql<number>`coalesce(sum(${llmCall.costMicros}), 0)::bigint` })
+    .from(llmCall)
+    .innerJoin(agent, eq(agent.id, llmCall.agentId))
+    .where(and(eq(agent.teamId, teamId), gte(llmCall.createdAt, monthStart())));
+  return {
+    deliveredWeek: counts?.deliveredWeek ?? 0,
+    firstPassRate: counts?.delivered ? (counts.firstPass ?? 0) / counts.delivered : null,
+    waiting: counts?.waiting ?? 0,
+    spendMicros: Number(spend?.micros ?? 0),
+  };
 }
