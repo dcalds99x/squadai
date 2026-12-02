@@ -26,6 +26,8 @@ const ICONS = {
   panel: "M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm5 0v14",
   plus: "M12 5v14M5 12h14",
   chevron: "m6 9 6 6 6-6",
+  menu: "M4 6h16M4 12h16M4 18h16",
+  close: "M6 6l12 12M18 6 6 18",
 };
 
 /** Per-browser conveniences: they may be unavailable (private mode), so never required. */
@@ -46,13 +48,15 @@ function recall<T>(key: string, fallback: T): T {
 /**
  * The office navigation. Teams are grouped by department, each group folds
  * away, and a search (⌘K) finds a team when there are many. On desktop the
- * whole sidebar can shrink to a rail of icons.
+ * whole sidebar can shrink to a rail of icons; on phones it is a bar whose menu
+ * opens over the page's top.
  */
 export function Sidebar({ departments, waiting, user, workspaceName }: SidebarProps) {
   const t = useTranslations("nav");
   const pathname = usePathname();
   const router = useRouter();
   const [rail, setRail] = useState(false);
+  const [menu, setMenu] = useState(false);
   const [folded, setFolded] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const search = useRef<HTMLInputElement>(null);
@@ -63,11 +67,16 @@ export function Sidebar({ departments, waiting, user, workspaceName }: SidebarPr
     setFolded(recall<string[]>("squadai.sidebar.folded", []));
   }, []);
 
+  // Phones: going somewhere closes the menu.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the page changes.
+  useEffect(() => setMenu(false), [pathname]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setRail(false);
+        setMenu(true);
         requestAnimationFrame(() => search.current?.focus());
       }
     };
@@ -139,7 +148,7 @@ export function Sidebar({ departments, waiting, user, workspaceName }: SidebarPr
 
   return (
     <aside
-      className={`flex max-w-full flex-[1_1_240px] flex-col gap-4 border-line border-r bg-surface px-3 py-4 transition-[width] duration-200 md:max-w-[248px] lg:h-screen lg:flex-none lg:overflow-y-auto ${
+      className={`flex w-full max-w-full flex-col gap-4 border-line border-b bg-surface px-3 py-2 md:w-[248px] md:flex-none md:border-r md:border-b-0 md:py-4 lg:h-screen lg:flex-none lg:overflow-y-auto lg:transition-[width] lg:duration-200 ${
         rail ? "lg:w-[68px] lg:px-2.5" : "lg:w-[248px]"
       }`}
     >
@@ -156,155 +165,183 @@ export function Sidebar({ departments, waiting, user, workspaceName }: SidebarPr
         >
           <Icon d={ICONS.panel} />
         </button>
-      </div>
-
-      <Link
-        href="/new-request"
-        title={rail ? t("newRequest") : undefined}
-        className="flex h-11 items-center justify-center gap-2 rounded-xl bg-brand text-[15px] font-semibold text-white hover:bg-brand-strong"
-      >
-        <Icon d={ICONS.plus} />
-        <span className={label}>{t("newRequest")}</span>
-      </Link>
-
-      <label
-        className={`flex h-10 items-center gap-2 rounded-xl border border-line px-3 text-subtle focus-within:border-brand ${rail ? "lg:hidden" : ""}`}
-      >
-        <Icon d={ICONS.search} size={16} />
-        <span className="sr-only">{t("search")}</span>
-        <input
-          ref={search}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => e.key === "Escape" && setQuery("")}
-          placeholder={t("search")}
-          className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none"
-        />
-        <kbd className="rounded-md border border-line px-1.5 text-[11px] text-subtle">⌘K</kbd>
-      </label>
-
-      <nav aria-label={t("main")} className="flex flex-col gap-0.5">
-        <Link
-          href="/"
-          title={rail ? t("home") : undefined}
-          className={itemClass(pathname === "/")}
-          aria-current={pathname === "/" ? "page" : undefined}
-        >
-          <Icon d={ICONS.home} />
-          <span className={`flex-1 ${label}`}>{t("home")}</span>
-        </Link>
-        <Link
-          href="/waiting"
-          title={rail ? t("waiting") : undefined}
-          className={`${itemClass(pathname === "/waiting")} relative`}
-          aria-current={pathname === "/waiting" ? "page" : undefined}
-        >
-          <Icon d={ICONS.clock} />
-          <span className={`flex-1 ${label}`}>{t("waiting")}</span>
-          {waiting > 0 && (
-            <span
-              className={`grid h-[22px] min-w-[22px] place-items-center rounded-full bg-[#FFE4C2] px-1.5 text-xs font-bold text-warn ${rail ? "lg:absolute lg:-top-1 lg:right-0 lg:h-4 lg:min-w-4 lg:text-[10px]" : ""}`}
+        <div className="flex items-center gap-2 md:hidden">
+          {waiting > 0 && !menu && (
+            <Link
+              href="/waiting"
+              aria-label={`${t("waiting")}: ${waiting}`}
+              className="grid h-11 min-w-11 place-items-center"
             >
-              {waiting}
-            </span>
+              <span className="grid h-6 min-w-6 place-items-center rounded-full bg-[#FFE4C2] px-1.5 text-xs font-bold text-warn">
+                {waiting}
+              </span>
+            </Link>
           )}
-        </Link>
-      </nav>
-
-      <nav aria-label={t("teams")} className="flex flex-col gap-3">
-        {matches ? (
-          <div className="flex flex-col gap-0.5">
-            {matches.length === 0 && (
-              <p className="px-3 py-2 text-sm text-subtle">{t("noMatch")}</p>
-            )}
-            {matches.map(teamLink)}
-          </div>
-        ) : (
-          departments.map((d) => {
-            const hasActive = d.teams.some((team) => pathname === `/teams/${team.slug}`);
-            const open = rail || hasActive || !folded.includes(d.id);
-            const waitingHere = d.teams.reduce((n, team) => n + team.waiting, 0);
-            return (
-              <div key={d.id} className="flex flex-col gap-0.5">
-                <button
-                  type="button"
-                  onClick={() => toggleFold(d.id)}
-                  aria-expanded={open}
-                  className={`flex h-7 items-center gap-1.5 rounded-lg px-3 text-left text-[11px] font-bold tracking-wider text-subtle uppercase hover:text-ink ${rail ? "lg:hidden" : ""}`}
-                >
-                  <span className={`transition-transform ${open ? "" : "-rotate-90"}`}>
-                    <Icon d={ICONS.chevron} size={14} />
-                  </span>
-                  <span className="min-w-0 flex-1 truncate">{d.name}</span>
-                  {!open && waitingHere > 0 && (
-                    <span className="rounded-full bg-brand px-1.5 text-[10px] font-bold text-white normal-case">
-                      {waitingHere}
-                    </span>
-                  )}
-                  <span className="font-medium normal-case">{d.teams.length}</span>
-                </button>
-                {rail && <span className="mx-3 hidden border-line border-t lg:block" />}
-                {open && d.teams.map(teamLink)}
-              </div>
-            );
-          })
-        )}
-        <Link
-          href="/hire"
-          title={rail ? t("hire") : undefined}
-          aria-current={pathname === "/hire" ? "page" : undefined}
-          className={`flex h-10 items-center gap-2 whitespace-nowrap rounded-xl border border-dashed px-3 text-sm font-semibold text-brand-strong ${
-            pathname === "/hire" ? "border-brand bg-brand-soft" : "border-[#C9CDE0]"
-          } ${rail ? "lg:justify-center lg:px-0" : ""}`}
-        >
-          <Icon d={ICONS.plus} size={16} />
-          {/* The text starts with its own "+"; the icon stands in for it. */}
-          <span className={label}>{t("hire").replace(/^\+\s*/, "")}</span>
-        </Link>
-      </nav>
-
-      <div className="mt-auto flex flex-col gap-1.5 border-line border-t pt-3">
-        {[
-          ["/models", t("models"), ICONS.chip],
-          ["/integrations", t("integrations"), ICONS.plug],
-          ["/audit", t("audit"), ICONS.list],
-        ].map(([href, text, icon]) => (
-          <Link
-            key={href}
-            href={href as string}
-            title={rail ? (text as string) : undefined}
-            aria-current={pathname === href ? "page" : undefined}
-            className={itemClass(pathname === href)}
-          >
-            <Icon d={icon as string} />
-            <span className={`flex-1 ${label}`}>{text}</span>
-          </Link>
-        ))}
-        <div
-          className={`flex items-center gap-2.5 rounded-2xl bg-canvas px-3 py-2.5 ${rail ? "lg:justify-center lg:bg-transparent lg:px-0" : ""}`}
-          title={rail ? `${user.name} · ${workspaceName}` : undefined}
-        >
-          <span className="grid size-[34px] shrink-0 place-items-center rounded-full bg-ink text-[13px] font-bold text-white">
-            {initials(user.name)}
-          </span>
-          <div className={`flex min-w-0 flex-1 flex-col ${rail ? "lg:hidden" : ""}`}>
-            <strong className="truncate text-sm">{user.name}</strong>
-            <span className="truncate text-xs text-subtle">{workspaceName}</span>
-          </div>
-        </div>
-        <div className={`flex items-center justify-between gap-2 ${rail ? "lg:hidden" : ""}`}>
           <button
             type="button"
-            onClick={async () => {
-              await authClient.signOut();
-              router.push("/sign-in");
-              router.refresh();
-            }}
-            className="h-10 shrink-0 whitespace-nowrap rounded-xl px-3 text-left text-sm font-medium text-muted hover:bg-canvas"
+            onClick={() => setMenu((open) => !open)}
+            aria-expanded={menu}
+            aria-controls="office-menu"
+            aria-label={menu ? t("closeMenu") : t("openMenu")}
+            className="grid size-11 place-items-center rounded-lg text-ink-2 hover:bg-canvas"
           >
-            {t("signOut")}
+            <Icon d={menu ? ICONS.close : ICONS.menu} />
           </button>
-          <LanguageSwitcher className="min-w-0 pr-1" />
+        </div>
+      </div>
+
+      <div
+        id="office-menu"
+        className={`${menu ? "flex" : "hidden"} flex-1 flex-col gap-4 pb-2 md:flex md:pb-0`}
+      >
+        <Link
+          href="/new-request"
+          title={rail ? t("newRequest") : undefined}
+          className="flex h-11 items-center justify-center gap-2 rounded-xl bg-brand text-[15px] font-semibold text-white hover:bg-brand-strong"
+        >
+          <Icon d={ICONS.plus} />
+          <span className={label}>{t("newRequest")}</span>
+        </Link>
+
+        <label
+          className={`flex h-10 items-center gap-2 rounded-xl border border-line px-3 text-subtle focus-within:border-brand ${rail ? "lg:hidden" : ""}`}
+        >
+          <Icon d={ICONS.search} size={16} />
+          <span className="sr-only">{t("search")}</span>
+          <input
+            ref={search}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => e.key === "Escape" && setQuery("")}
+            placeholder={t("search")}
+            className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none"
+          />
+          <kbd className="rounded-md border border-line px-1.5 text-[11px] text-subtle">⌘K</kbd>
+        </label>
+
+        <nav aria-label={t("main")} className="flex flex-col gap-0.5">
+          <Link
+            href="/"
+            title={rail ? t("home") : undefined}
+            className={itemClass(pathname === "/")}
+            aria-current={pathname === "/" ? "page" : undefined}
+          >
+            <Icon d={ICONS.home} />
+            <span className={`flex-1 ${label}`}>{t("home")}</span>
+          </Link>
+          <Link
+            href="/waiting"
+            title={rail ? t("waiting") : undefined}
+            className={`${itemClass(pathname === "/waiting")} relative`}
+            aria-current={pathname === "/waiting" ? "page" : undefined}
+          >
+            <Icon d={ICONS.clock} />
+            <span className={`flex-1 ${label}`}>{t("waiting")}</span>
+            {waiting > 0 && (
+              <span
+                className={`grid h-[22px] min-w-[22px] place-items-center rounded-full bg-[#FFE4C2] px-1.5 text-xs font-bold text-warn ${rail ? "lg:absolute lg:-top-1 lg:right-0 lg:h-4 lg:min-w-4 lg:text-[10px]" : ""}`}
+              >
+                {waiting}
+              </span>
+            )}
+          </Link>
+        </nav>
+
+        <nav aria-label={t("teams")} className="flex flex-col gap-3">
+          {matches ? (
+            <div className="flex flex-col gap-0.5">
+              {matches.length === 0 && (
+                <p className="px-3 py-2 text-sm text-subtle">{t("noMatch")}</p>
+              )}
+              {matches.map(teamLink)}
+            </div>
+          ) : (
+            departments.map((d) => {
+              const hasActive = d.teams.some((team) => pathname === `/teams/${team.slug}`);
+              const open = rail || hasActive || !folded.includes(d.id);
+              const waitingHere = d.teams.reduce((n, team) => n + team.waiting, 0);
+              return (
+                <div key={d.id} className="flex flex-col gap-0.5">
+                  <button
+                    type="button"
+                    onClick={() => toggleFold(d.id)}
+                    aria-expanded={open}
+                    className={`flex h-7 items-center gap-1.5 rounded-lg px-3 text-left text-[11px] font-bold tracking-wider text-subtle uppercase hover:text-ink ${rail ? "lg:hidden" : ""}`}
+                  >
+                    <span className={`transition-transform ${open ? "" : "-rotate-90"}`}>
+                      <Icon d={ICONS.chevron} size={14} />
+                    </span>
+                    <span className="min-w-0 flex-1 truncate">{d.name}</span>
+                    {!open && waitingHere > 0 && (
+                      <span className="rounded-full bg-brand px-1.5 text-[10px] font-bold text-white normal-case">
+                        {waitingHere}
+                      </span>
+                    )}
+                    <span className="font-medium normal-case">{d.teams.length}</span>
+                  </button>
+                  {rail && <span className="mx-3 hidden border-line border-t lg:block" />}
+                  {open && d.teams.map(teamLink)}
+                </div>
+              );
+            })
+          )}
+          <Link
+            href="/hire"
+            title={rail ? t("hire") : undefined}
+            aria-current={pathname === "/hire" ? "page" : undefined}
+            className={`flex h-10 items-center gap-2 whitespace-nowrap rounded-xl border border-dashed px-3 text-sm font-semibold text-brand-strong ${
+              pathname === "/hire" ? "border-brand bg-brand-soft" : "border-[#C9CDE0]"
+            } ${rail ? "lg:justify-center lg:px-0" : ""}`}
+          >
+            <Icon d={ICONS.plus} size={16} />
+            {/* The text starts with its own "+"; the icon stands in for it. */}
+            <span className={label}>{t("hire").replace(/^\+\s*/, "")}</span>
+          </Link>
+        </nav>
+
+        <div className="mt-auto flex flex-col gap-1.5 border-line border-t pt-3">
+          {[
+            ["/models", t("models"), ICONS.chip],
+            ["/integrations", t("integrations"), ICONS.plug],
+            ["/audit", t("audit"), ICONS.list],
+          ].map(([href, text, icon]) => (
+            <Link
+              key={href}
+              href={href as string}
+              title={rail ? (text as string) : undefined}
+              aria-current={pathname === href ? "page" : undefined}
+              className={itemClass(pathname === href)}
+            >
+              <Icon d={icon as string} />
+              <span className={`flex-1 ${label}`}>{text}</span>
+            </Link>
+          ))}
+          <div
+            className={`flex items-center gap-2.5 rounded-2xl bg-canvas px-3 py-2.5 ${rail ? "lg:justify-center lg:bg-transparent lg:px-0" : ""}`}
+            title={rail ? `${user.name} · ${workspaceName}` : undefined}
+          >
+            <span className="grid size-[34px] shrink-0 place-items-center rounded-full bg-ink text-[13px] font-bold text-white">
+              {initials(user.name)}
+            </span>
+            <div className={`flex min-w-0 flex-1 flex-col ${rail ? "lg:hidden" : ""}`}>
+              <strong className="truncate text-sm">{user.name}</strong>
+              <span className="truncate text-xs text-subtle">{workspaceName}</span>
+            </div>
+          </div>
+          <div className={`flex items-center justify-between gap-2 ${rail ? "lg:hidden" : ""}`}>
+            <button
+              type="button"
+              onClick={async () => {
+                await authClient.signOut();
+                router.push("/sign-in");
+                router.refresh();
+              }}
+              className="h-10 shrink-0 whitespace-nowrap rounded-xl px-3 text-left text-sm font-medium text-muted hover:bg-canvas"
+            >
+              {t("signOut")}
+            </button>
+            <LanguageSwitcher className="min-w-0 pr-1" />
+          </div>
         </div>
       </div>
     </aside>

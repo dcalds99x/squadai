@@ -28,7 +28,7 @@ What that means for the design:
 
 [`support-team.yaml`](support-team.yaml) defines **Customer support**:
 
-| Agent       | Role               | Model profile | Tools                             |
+| Agent       | Role               | Model profile | Tools beyond the defaults         |
 | ----------- | ------------------ | ------------- | --------------------------------- |
 | Gabi (lead) | Writes the replies | balanced      | order lookups                     |
 | Davi        | Orders specialist  | economy       | order lookups, return eligibility |

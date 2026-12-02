@@ -13,6 +13,7 @@ import {
   getPrimaryWorkspace,
   getSidebar,
   getTeamBoard,
+  getTeamStats,
   getTeamsWithAgents,
   hireTeam,
 } from "../src/index.ts";
@@ -153,6 +154,25 @@ describe.skipIf(!url)("office (Postgres)", () => {
     const board = await getTeamBoard(db, workspaceId, slug);
     expect(board?.metrics).toMatchObject({ deliveredWeek: 1, firstPassRate: 0.5, waiting: 3 });
     expect(board?.deliveries.find((d) => d.id === paused)?.pendingKind).toBe("checkpoint");
+
+    // The sidebar and Home count the same work as the team's header.
+    const sidebarTeam = (await getSidebar(db, workspaceId))
+      .flatMap((d) => d.teams)
+      .find((t) => t.id === teamId);
+    expect(sidebarTeam?.waiting).toBe(3);
+    expect((await getTeamStats(db, workspaceId)).get(teamId)?.waiting).toBe(3);
+
+    // Old work that still waits stays on the board, however much was finished since.
+    const old = new Date(Date.now() - 90 * 86_400_000);
+    const stale = await add("awaiting_approval", { createdAt: old });
+    for (let i = 0; i < 65; i++) await add("delivered", { deliveredAt: new Date() });
+    const busy = await getTeamBoard(db, workspaceId, slug);
+    expect(busy?.deliveries.some((d) => d.id === stale)).toBe(true);
+    const finished = busy?.deliveries.filter(
+      (d) => d.status === "delivered" || d.status === "cancelled",
+    );
+    expect(finished).toHaveLength(60);
+    expect(busy?.metrics.waiting).toBe(4);
   });
 });
 

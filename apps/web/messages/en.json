@@ -38,6 +38,8 @@
     "noMatch": "No team matches.",
     "collapse": "Collapse sidebar",
     "expand": "Expand sidebar",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
     "working": "working now"
   },
   "status": {
@@ -609,7 +611,13 @@
     "empty_message": "Write a message.",
     "team_not_found": "Team not found.",
     "message_not_sent": "Couldn't send the message.",
-    "delivery_closed": "This delivery is already finished or cancelled."
+    "delivery_closed": "This delivery is already finished or cancelled.",
+    "agent_not_found": "We couldn't find that person on the team.",
+    "agent_is_lead": "They lead the team. Choose another lead first.",
+    "agent_in_flow": "A delivery type uses them. Change its steps first.",
+    "agent_has_work": "They still have work to finish. Wait for it, or cancel it first.",
+    "playbook_not_found": "We couldn't find that delivery type.",
+    "last_playbook": "A team needs at least one delivery type."
   },
   "modelPicker": {
     "provider": "Provider",

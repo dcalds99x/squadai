@@ -4,10 +4,11 @@
  * enqueue, so the web app never runs models inside a request.
  */
 import { type Locale, workspaceLocale } from "@squadai/core";
-import type { DbOrTx } from "@squadai/db";
+import type { DbOrTx, RequestFlow } from "@squadai/db";
 import { schema } from "@squadai/db";
-import { and, asc, avg, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, avg, desc, eq, inArray, isNull } from "drizzle-orm";
 import { notify } from "./events.ts";
+import { flowOf } from "./flow.ts";
 import { latestDeliveryText, resolveHandoffsFor } from "./handoffs.ts";
 import { wordsFor } from "./words.ts";
 
@@ -45,6 +46,12 @@ export const WORK_ERRORS = [
   "team_not_found",
   "message_not_sent",
   "delivery_closed",
+  "agent_not_found",
+  "agent_is_lead",
+  "agent_in_flow",
+  "agent_has_work",
+  "playbook_not_found",
+  "last_playbook",
 ] as const;
 export type WorkErrorCode = (typeof WORK_ERRORS)[number];
 
@@ -104,14 +111,19 @@ export async function createRequest(
       .where(and(eq(team.id, input.teamId), eq(team.workspaceId, input.workspaceId)));
     if (!owner) throw new WorkError("team_not_found");
 
-    let pb: { id: string | null; name: string; minutes: number };
+    let pb: { id: string | null; name: string; minutes: number; flow: RequestFlow | null };
     if (input.playbookId) {
       const [found] = await tx
-        .select({ id: playbook.id, name: playbook.name, minutes: playbook.estimatedHumanMinutes })
+        .select()
         .from(playbook)
         .where(and(eq(playbook.id, input.playbookId), eq(playbook.teamId, input.teamId)));
       if (!found) throw new WorkError("unknown_playbook");
-      pb = found;
+      pb = {
+        id: found.id,
+        name: found.name,
+        minutes: found.estimatedHumanMinutes,
+        flow: flowOf(found),
+      };
     } else {
       // The lead names the delivery once it has planned; until then it is an open request.
       // Time saved is estimated as the team's typical playbook.
@@ -123,6 +135,7 @@ export async function createRequest(
         id: null,
         name: words.flow.customKind,
         minutes: Math.round(Number(typical?.minutes ?? 0)) || 60,
+        flow: null,
       };
     }
 
@@ -132,6 +145,7 @@ export async function createRequest(
         workspaceId: input.workspaceId,
         teamId: input.teamId,
         playbookId: pb.id,
+        flow: pb.flow,
         requestedBy: input.userId,
         prompt,
       })
@@ -415,7 +429,7 @@ export async function postUserMessage(
   const agents = await db
     .select({ id: agent.id, key: agent.key, name: agent.name })
     .from(agent)
-    .where(eq(agent.teamId, input.teamId))
+    .where(and(eq(agent.teamId, input.teamId), isNull(agent.archivedAt)))
     .orderBy(asc(agent.position));
   const normalize = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
   const text = normalize(body);

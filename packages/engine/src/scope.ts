@@ -8,7 +8,7 @@
 import { resolveAgentModels, workspaceLocale } from "@squadai/core";
 import { type DbOrTx, schema, type TeamScope } from "@squadai/db";
 import { generateWithFallback } from "@squadai/providers";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNull } from "drizzle-orm";
 import type { ModelContext } from "./models.ts";
 import { scoreText } from "./router.ts";
 import { type Words, wordsFor } from "./words.ts";
@@ -62,7 +62,7 @@ async function loadProfiles(db: DbOrTx, workspaceId: string): Promise<TeamProfil
     db
       .select({ teamId: agent.teamId, name: agent.name, role: agent.role, skills: agent.skills })
       .from(agent)
-      .where(eq(agent.workspaceId, workspaceId))
+      .where(and(eq(agent.workspaceId, workspaceId), isNull(agent.archivedAt)))
       .orderBy(asc(agent.position)),
   ]);
   return teams.map((t) => {

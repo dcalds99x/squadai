@@ -97,6 +97,22 @@ count as much as features.
 
 Newest first. Each entry says what changed and why.
 
+### 2026-12-01 · Phase 8.1: groundwork for editing teams
+
+Why: Phase 8 lets people change teams. Before that, changing one while it worked could break the work: a run matched finished steps to the team's current flow by position, so after an edit at a checkpoint it handed over research as the finished delivery.
+
+Phase 8 is planned as four parts, each with its own PR: 8.1 groundwork, 8.2 edit a team (details, scope, flows, people), 8.3 agent library and team builder, 8.4 "describe it", five new teams, export and import. Import is new in the plan: without it an exported team can't be reused in the app. Defaults: adding a library agent makes a copy; edits reach new requests only; drafted or imported teams start with external tools on "Asks first"; team-to-team connections stay in Phase 9; custom teams keep the language they are written in.
+
+| Item              | What shipped                                                                                                                                                                                                            |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Saved flows       | A request keeps its own copy of the flow (steps, mode, approval). Resumes and revisions follow it, whatever happens to the team. Migration `0007` gives existing requests their copy.                                   |
+| Agents can leave  | Archived, not deleted: past work keeps its author. Refused while they lead, a delivery type uses them or open work needs them. No screen yet (8.2).                                                                     |
+| Delivery types    | Can be deleted, but a team keeps at least one: help between teams and suggestions need it. No screen yet (8.2).                                                                                                         |
+| Phase 7 leftovers | Team badges and Home count what the team's header counts (reviews, stuck work, checkpoints, tools). Open work never drops off the board; finished work shows the latest 60. On phones the sidebar is a bar with a menu. |
+| Docs              | They said unlisted tools are denied; each tool has its own default. Corrected, behavior unchanged.                                                                                                                      |
+
+**Known limit:** "Waiting on you" lists approvals, so stuck work counts on the team's badge and Home but not there.
+
 ### 2026-11-27 · Phase 7: the team workspace
 
 The team page now works like a chat app ([design canvas](https://claude.ai/artifact/SiucTQH9mrPfT3FK1zSztA), board 1).

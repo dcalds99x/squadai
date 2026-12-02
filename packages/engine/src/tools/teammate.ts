@@ -6,7 +6,7 @@
 import { type Locale, resolveAgentModels, workspaceLocale } from "@squadai/core";
 import { schema } from "@squadai/db";
 import { friendlyError, generateWithFallback } from "@squadai/providers";
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, isNull, ne } from "drizzle-orm";
 import { notify } from "../events.ts";
 import { wordsFor } from "../words.ts";
 import type { BuiltinTool } from "./builtin.ts";
@@ -48,7 +48,9 @@ export function teammateTool(
           style: agent.style,
         })
         .from(agent)
-        .where(and(eq(agent.teamId, ctx.teamId), ne(agent.id, ctx.agentId)));
+        .where(
+          and(eq(agent.teamId, ctx.teamId), ne(agent.id, ctx.agentId), isNull(agent.archivedAt)),
+        );
       const who = candidates.find((a) => a.key === wanted || a.name.toLowerCase() === wanted);
       if (!who) return { kind: "result", text: w.unknownTeammate(wanted) };
 

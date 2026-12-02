@@ -44,6 +44,8 @@ import { createStreamer, notify } from "./events.ts";
 import {
   defaultFlow,
   type FlowStep,
+  fixedFlow,
+  flowOf,
   parseFlowPlan,
   parseVerdict,
   producesText,
@@ -298,11 +300,15 @@ async function runRequestTraced(deps: RunDeps, input: RunInput): Promise<RunResu
     .where(eq(request.id, input.requestId));
   if (!req || req.status === "done" || req.status === "cancelled") return skipped;
 
-  // No playbook: the team lead decides the flow ("adaptive").
-  const [pb] = req.playbookId
-    ? await db.select().from(playbook).where(eq(playbook.id, req.playbookId))
-    : [];
-  if (req.playbookId && !pb) return skipped;
+  // The flow saved with the request. None: the team lead decides it ("adaptive").
+  let fixed = fixedFlow(req.flow);
+  if (!fixed && req.playbookId) {
+    // Made by a build that didn't save the flow yet: save it now.
+    const [pb] = await db.select().from(playbook).where(eq(playbook.id, req.playbookId));
+    if (!pb) return skipped;
+    fixed = flowOf(pb);
+    await db.update(request).set({ flow: fixed }).where(eq(request.id, req.id));
+  }
   const [del] = await db
     .select()
     .from(delivery)
@@ -314,13 +320,14 @@ async function runRequestTraced(deps: RunDeps, input: RunInput): Promise<RunResu
   trace.getActiveSpan()?.setAttributes({
     "squadai.workspace_id": req.workspaceId,
     "squadai.team": req.teamName,
-    "squadai.mode": pb?.mode ?? "adaptive",
-    "squadai.playbook": pb?.name ?? "",
+    "squadai.mode": fixed?.mode ?? "adaptive",
+    "squadai.playbook": fixed?.title ?? "",
   });
   if (del.status === "delivered" || (del.status === "awaiting_approval" && !input.feedback))
     return skipped;
 
-  const agents = await db
+  // People who left still finish the work that was theirs, but get nothing new.
+  const everyone = await db
     .select({
       id: agent.id,
       key: agent.key,
@@ -332,19 +339,21 @@ async function runRequestTraced(deps: RunDeps, input: RunInput): Promise<RunResu
       fallbackModel: agent.fallbackModel,
       style: agent.style,
       skills: agent.skills,
+      archivedAt: agent.archivedAt,
     })
     .from(agent)
     .where(eq(agent.teamId, req.teamId))
     .orderBy(asc(agent.position));
-  const byKey = new Map<string, AgentRow>(agents.map((a) => [a.key, a]));
-  const policyRows = agents.length
+  const agents = everyone.filter((a) => !a.archivedAt);
+  const byKey = new Map<string, AgentRow>(everyone.map((a) => [a.key, a]));
+  const policyRows = everyone.length
     ? await db
         .select()
         .from(agentToolPolicy)
         .where(
           inArray(
             agentToolPolicy.agentId,
-            agents.map((a) => a.id),
+            everyone.map((a) => a.id),
           ),
         )
     : [];
@@ -824,7 +833,7 @@ async function runRequestTraced(deps: RunDeps, input: RunInput): Promise<RunResu
       }));
   };
 
-  log.info("run started", { runId, mode: pb?.mode ?? "adaptive", revision });
+  log.info("run started", { runId, mode: fixed?.mode ?? "adaptive", revision });
 
   let lastAgent: AgentRow | null = null;
   let finalText = "";
@@ -833,12 +842,12 @@ async function runRequestTraced(deps: RunDeps, input: RunInput): Promise<RunResu
   let ended: "declined" | "cancelled" | null = null;
 
   try {
-    if (!pb || pb.mode === "sequential") {
+    if (!fixed || fixed.mode === "sequential") {
       let pos = 0;
       let flowSteps: FlowStep[];
 
-      if (pb) {
-        flowSteps = resolveFlow(pb.steps.filter((d) => byKey.has(d.agentKey)));
+      if (fixed) {
+        flowSteps = resolveFlow(fixed.steps.filter((d) => byKey.has(d.agentKey)));
         if (flowSteps.length === 0) throw new Error("Playbook has no valid steps.");
       } else if (revision && req.flow) {
         // A revision follows the flow the lead chose the first time.
@@ -869,11 +878,15 @@ async function runRequestTraced(deps: RunDeps, input: RunInput): Promise<RunResu
         );
         if (out.status === "waiting") throw new Error("Planning can't wait.");
         const keys = agents.map((a) => a.key);
-        const plan = parseFlowPlan(out.text, keys, lead.key) ?? {
-          fit: "in" as const,
-          title: "",
-          steps: defaultFlow(keys, lead.key, req.prompt),
-        };
+        // Resuming: the plan as it was agreed, whoever joined or left since.
+        const agreed = wasDone && req.flow ? { fit: "in" as const, ...req.flow } : null;
+        const plan = agreed
+          ? { ...agreed, steps: resolveFlow(agreed.steps) }
+          : (parseFlowPlan(out.text, keys, lead.key) ?? {
+              fit: "in" as const,
+              title: "",
+              steps: defaultFlow(keys, lead.key, req.prompt),
+            });
         if (plan.fit === "out") {
           if (!wasDone) {
             const { alternatives } = await checkScope(db, {
@@ -894,7 +907,8 @@ async function runRequestTraced(deps: RunDeps, input: RunInput): Promise<RunResu
           flowSteps = [];
         } else {
           flowSteps = plan.steps.length ? plan.steps : defaultFlow(keys, lead.key, req.prompt);
-          if (!wasDone) {
+          // Also when the worker died between planning and saving the plan.
+          if (!agreed) {
             const title = plan.title || words.flow.customKind;
             await db
               .update(request)
@@ -1152,18 +1166,19 @@ async function runRequestTraced(deps: RunDeps, input: RunInput): Promise<RunResu
       finalText = latest ?? "";
     } else {
       // coordinator or parallel
-      const defs = pb.steps.filter((d) => byKey.has(d.agentKey));
+      const defs = fixed.steps.filter((d) => byKey.has(d.agentKey));
       if (defs.length === 0) throw new Error("Playbook has no valid steps.");
       const lead = byKey.get(
-        (pb.mode === "coordinator" ? defs[0] : defs.at(-1))?.agentKey ?? "",
+        (fixed.mode === "coordinator" ? defs[0] : defs.at(-1))?.agentKey ?? "",
       ) as AgentRow;
       let parts: { agentKey: string; task: string }[] = [];
       let contributions: { name: string; text: string }[] = [];
 
       if (revision) {
         contributions = await previousContributions();
-      } else if (pb.mode === "coordinator") {
+      } else if (fixed.mode === "coordinator") {
         const planRow = await ensureStep(0, lead, { kind: "plan", task: defs[0]?.task ?? "" });
+        const planned = planRow.status === "done";
         if (planRow.status === "pending") await say(lead.id, words.room.splitWork);
         const teammates = agents.filter((a) => a.id !== lead.id);
         const plan = await agentTurn(
@@ -1176,7 +1191,7 @@ async function runRequestTraced(deps: RunDeps, input: RunInput): Promise<RunResu
         else {
           parts = parsePlan(
             plan.text,
-            teammates.map((t) => t.key),
+            (planned ? everyone.filter((a) => a.id !== lead.id) : teammates).map((t) => t.key),
           );
           if (parts.length === 0)
             parts = defs.slice(1).map((d) => ({ agentKey: d.agentKey, task: d.task }));
@@ -1197,7 +1212,7 @@ async function runRequestTraced(deps: RunDeps, input: RunInput): Promise<RunResu
       }
 
       if (!waiting && !revision) {
-        const offset = pb.mode === "coordinator" ? 1 : 0;
+        const offset = fixed.mode === "coordinator" ? 1 : 0;
         const results = await Promise.all(
           parts.map(async (p, i) => {
             const who = byKey.get(p.agentKey) as AgentRow;
@@ -1221,9 +1236,9 @@ async function runRequestTraced(deps: RunDeps, input: RunInput): Promise<RunResu
       }
 
       if (!waiting) {
-        const position = revision ? 0 : (pb.mode === "coordinator" ? 1 : 0) + parts.length;
+        const position = revision ? 0 : (fixed.mode === "coordinator" ? 1 : 0) + parts.length;
         const task =
-          (pb.mode === "coordinator" ? defs[0]?.task : defs.at(-1)?.task) ??
+          (fixed.mode === "coordinator" ? defs[0]?.task : defs.at(-1)?.task) ??
           words.prompt.combineTask;
         const row = await ensureStep(position, lead, { kind: "synthesis", task });
         if (row.status === "pending")
@@ -1291,7 +1306,7 @@ async function runRequestTraced(deps: RunDeps, input: RunInput): Promise<RunResu
 
   await db.update(run).set({ status: "done", finishedAt: new Date() }).where(eq(run.id, runId));
 
-  if (pb?.requiresApproval ?? true) {
+  if (fixed?.requiresApproval ?? true) {
     await db.update(delivery).set({ status: "awaiting_approval" }).where(eq(delivery.id, del.id));
     await db.insert(approval).values({
       workspaceId: req.workspaceId,

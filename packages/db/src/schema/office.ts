@@ -1,7 +1,7 @@
 /**
  * The office: workspaces, departments, teams, agents and their rooms.
  */
-import type { AvatarSpec, FlowStepKind, WorkspaceSettings } from "@squadai/core";
+import type { AvatarSpec, FlowStepKind, PlaybookMode, WorkspaceSettings } from "@squadai/core";
 import {
   type AnyPgColumn,
   boolean,
@@ -115,6 +115,8 @@ export const agent = pgTable(
     style: agentStyle().notNull().default("balanced"),
     /** Order inside the team, as in the template. */
     position: integer().notNull().default(0),
+    /** Left the team. Kept, so past work still shows who did it. */
+    archivedAt: timestamp({ withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex().on(t.teamId, t.key)],
@@ -142,6 +144,18 @@ export interface PlaybookStepDef {
   with?: string[];
   /** review: rounds allowed, sending the draft back in between. */
   rounds?: number;
+}
+
+/**
+ * How a request is carried out, saved on the request itself so that editing
+ * the team never changes work already under way.
+ */
+export interface RequestFlow {
+  title: string;
+  steps: PlaybookStepDef[];
+  /** From a delivery type. Absent: the lead planned it (or will). */
+  mode?: PlaybookMode;
+  requiresApproval?: boolean;
 }
 
 export interface TeamScope {

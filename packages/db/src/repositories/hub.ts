@@ -17,6 +17,7 @@ import {
   team,
   workspace,
 } from "../schema/index.ts";
+import { waitsOnPerson } from "./waiting.ts";
 
 /** Deliveries approved per day, for the last 7 days (oldest first). */
 export async function getWeekSeries(db: DbOrTx, workspaceId: string, now = new Date()) {
@@ -53,9 +54,10 @@ export async function getTeamStats(db: DbOrTx, workspaceId: string, now = new Da
       delivered: sql<number>`count(*) filter (where ${delivery.status} = 'delivered' and ${delivery.deliveredAt} >= ${weekAgo}::timestamptz)::int`,
       firstPass: sql<number>`count(*) filter (where ${delivery.status} = 'delivered' and ${delivery.deliveredAt} >= ${weekAgo}::timestamptz and ${delivery.adjustmentCount} = 0)::int`,
       inProgress: sql<number>`count(*) filter (where ${delivery.status} = 'in_progress')::int`,
-      waiting: sql<number>`count(*) filter (where ${delivery.status} = 'awaiting_approval')::int`,
+      waiting: sql<number>`count(*) filter (where ${waitsOnPerson})::int`,
     })
     .from(delivery)
+    .innerJoin(request, eq(request.id, delivery.requestId))
     .innerJoin(team, eq(team.id, delivery.teamId))
     .where(eq(team.workspaceId, workspaceId))
     .groupBy(delivery.teamId);

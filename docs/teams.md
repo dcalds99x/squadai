@@ -29,7 +29,7 @@ agents:
     never: Promise something the policy doesn't allow.
     tier: balanced # economy | balanced | max
     style: balanced # precise | balanced | creative
-    tools: # allow | ask | deny (unlisted tools are denied)
+    tools: # allow | ask | deny (see "Tools" below for the ones left out)
       web_search: allow
       request_help: allow
     instructions: |
@@ -53,6 +53,17 @@ Then run:
 pnpm catalog:generate   # validates and regenerates src/generated.ts
 pnpm test --filter @squadai/catalog
 ```
+
+## Tools
+
+A tool an agent doesn't list keeps its own default, so list a tool with `deny` to block it:
+
+| Tool                                      | When not listed |
+| ----------------------------------------- | --------------- |
+| `web_search`, `github_read`               | allow           |
+| `request_help`, `ask_teammate`            | allow           |
+| `github_comment`                          | ask             |
+| `github_merge`, MCP tools (`mcp.<…>.<…>`) | deny            |
 
 ## How the team works: flows
 
@@ -78,6 +89,8 @@ steps:
     kind: review
     rounds: 2 # may send the draft back to the writer once
 ```
+
+A request keeps a copy of the flow it started with. Editing or deleting a delivery type reaches new requests only; work under way, and its revisions, finish the way they started.
 
 People can also ask for anything without picking a playbook. Then the team's `lead` plans the steps for that request, using the same kinds. Write the `scope` so the lead and the scope check know what is in and out.
 
