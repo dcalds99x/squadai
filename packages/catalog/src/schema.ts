@@ -27,7 +27,7 @@ export const AgentTemplateSchema = z.object({
   never: z.string().min(1),
   tier: z.enum(MODEL_TIERS),
   style: z.enum(AGENT_STYLES).default("balanced"),
-  /** Tool name → "allow" | "ask" | "deny". Tools not listed are denied. */
+  /** Tool name → "allow" | "ask" | "deny". Tools not listed keep their own default (docs/teams.md). */
   tools: z.record(z.string(), z.enum(TOOL_POLICIES)).default({}),
   instructions: z.string().min(1),
 });

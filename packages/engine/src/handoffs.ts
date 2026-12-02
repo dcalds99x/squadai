@@ -8,6 +8,7 @@ import { type Locale, workspaceLocale } from "@squadai/core";
 import { type DbOrTx, schema } from "@squadai/db";
 import { and, asc, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { notify } from "./events.ts";
+import { flowOf } from "./flow.ts";
 import { wordsFor } from "./words.ts";
 
 const { delivery, handoff, message, playbook, request, room, team, workspace } = schema;
@@ -63,6 +64,7 @@ export async function requestHandoff(
         workspaceId: input.workspaceId,
         teamId: target.id,
         playbookId: pb.id,
+        flow: flowOf(pb),
         prompt: words.prompt.helperRequest(input.ask, input.agentName, input.fromTeamName),
       })
       .returning({ id: request.id });

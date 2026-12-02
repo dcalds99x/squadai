@@ -2,10 +2,13 @@
  * Taking work back: cancel a delivery, delete it, or remove a whole team.
  * Each returns the runs to resume, because a team waiting on the work that
  * goes away (a handoff) must carry on without it.
+ *
+ * Also taking parts of a team away (an agent, a delivery type), which is
+ * refused when the team couldn't work without them.
  */
 import { workspaceLocale } from "@squadai/core";
 import { type DbOrTx, schema } from "@squadai/db";
-import { and, eq, inArray, notInArray } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne, notInArray } from "drizzle-orm";
 import { notify } from "./events.ts";
 import type { RunInput } from "./runner.ts";
 import { wordsFor } from "./words.ts";
@@ -20,6 +23,7 @@ const {
   handoff,
   llmCall,
   message,
+  playbook,
   request,
   room,
   run,
@@ -240,4 +244,107 @@ export async function deleteTeam(
   });
   await notify(db, { type: "request", workspaceId: input.workspaceId });
   return { followUps, name: t.name };
+}
+
+/** Locks the team, so two people changing it at once can't both pass the checks. */
+async function lockTeam(db: DbOrTx, workspaceId: string, teamId: string) {
+  const [t] = await db
+    .select({ id: team.id, leadKey: team.leadKey })
+    .from(team)
+    .where(and(eq(team.id, teamId), eq(team.workspaceId, workspaceId)))
+    .for("update");
+  if (!t) throw new WorkError("team_not_found");
+  return t;
+}
+
+/**
+ * "Remove from the team": the agent gets no new work; what they did keeps their
+ * name. Refused while they lead the team, a delivery type uses them, or
+ * unfinished work counts on them.
+ */
+export async function archiveAgent(
+  db: DbOrTx,
+  input: { workspaceId: string; agentId: string; userId: string },
+): Promise<void> {
+  const [found] = await db
+    .select({ teamId: agent.teamId })
+    .from(agent)
+    .where(and(eq(agent.id, input.agentId), eq(agent.workspaceId, input.workspaceId)));
+  if (!found) throw new WorkError("agent_not_found");
+
+  await db.transaction(async (tx) => {
+    const t = await lockTeam(tx, input.workspaceId, found.teamId);
+    const active = await tx
+      .select({ id: agent.id, key: agent.key })
+      .from(agent)
+      .where(and(eq(agent.teamId, t.id), isNull(agent.archivedAt)))
+      .orderBy(asc(agent.position));
+    const who = active.find((a) => a.id === input.agentId);
+    if (!who) throw new WorkError("agent_not_found");
+    // Also covers the last agent: someone always leads.
+    const lead = active.find((a) => a.key === t.leadKey) ?? active[0];
+    if (lead?.id === who.id) throw new WorkError("agent_is_lead");
+
+    const uses = (steps: { agentKey: string; with?: string[] }[]) =>
+      steps.some((s) => s.agentKey === who.key || s.with?.includes(who.key));
+    const playbooks = await tx
+      .select({ steps: playbook.steps })
+      .from(playbook)
+      .where(eq(playbook.teamId, t.id));
+    if (playbooks.some((p) => uses(p.steps))) throw new WorkError("agent_in_flow");
+
+    const open = await tx
+      .select({ flow: request.flow })
+      .from(request)
+      .where(and(eq(request.teamId, t.id), notInArray(request.status, ["done", "cancelled"])));
+    if (open.some((r) => r.flow && uses(r.flow.steps))) throw new WorkError("agent_has_work");
+    // Work a coordinator handed them is not in the flow, only in the run's steps.
+    const [busy] = await tx
+      .select({ id: step.id })
+      .from(step)
+      .innerJoin(run, eq(run.id, step.runId))
+      .innerJoin(request, eq(request.id, run.requestId))
+      .where(
+        and(
+          eq(step.agentId, who.id),
+          ne(step.status, "done"),
+          ne(step.status, "skipped"),
+          notInArray(request.status, ["done", "cancelled"]),
+        ),
+      )
+      .limit(1);
+    if (busy) throw new WorkError("agent_has_work");
+
+    await tx.update(agent).set({ archivedAt: new Date() }).where(eq(agent.id, who.id));
+    await audit(tx, { ...input, action: "agent.archived", target: who.id });
+  });
+  await notify(db, { type: "presence", workspaceId: input.workspaceId, teamId: found.teamId });
+}
+
+/**
+ * Deletes a delivery type. Requests made with it keep their own copy of the
+ * flow. A team always keeps one: other teams' help and suggestions need it.
+ */
+export async function deletePlaybook(
+  db: DbOrTx,
+  input: { workspaceId: string; playbookId: string; userId: string },
+): Promise<void> {
+  const [found] = await db
+    .select({ teamId: playbook.teamId })
+    .from(playbook)
+    .innerJoin(team, eq(team.id, playbook.teamId))
+    .where(and(eq(playbook.id, input.playbookId), eq(team.workspaceId, input.workspaceId)));
+  if (!found) throw new WorkError("playbook_not_found");
+
+  await db.transaction(async (tx) => {
+    const t = await lockTeam(tx, input.workspaceId, found.teamId);
+    const all = await tx
+      .select({ id: playbook.id })
+      .from(playbook)
+      .where(eq(playbook.teamId, t.id));
+    if (!all.some((p) => p.id === input.playbookId)) throw new WorkError("playbook_not_found");
+    if (all.length === 1) throw new WorkError("last_playbook");
+    await tx.delete(playbook).where(eq(playbook.id, input.playbookId));
+    await audit(tx, { ...input, action: "playbook.deleted", target: input.playbookId });
+  });
 }

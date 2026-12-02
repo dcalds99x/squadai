@@ -2,7 +2,8 @@
  * Read models for the screens. Each function returns exactly what one screen
  * needs, scoped to a workspace, so pages never assemble queries themselves.
  */
-import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, notInArray, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import type { DbOrTx } from "../client.ts";
 import {
   agent,
@@ -25,6 +26,11 @@ import {
   user,
   workspace,
 } from "../schema/index.ts";
+import { waitsOnPerson } from "./waiting.ts";
+
+/** Finished work shown on a team's board. Open work is always shown. */
+const BOARD_FINISHED = 60;
+const OPEN_DELIVERY = ["in_progress", "awaiting_approval"] as const;
 
 const monthStart = (now = new Date()) =>
   new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
@@ -141,6 +147,7 @@ export async function getTeamBoard(db: DbOrTx, workspaceId: string, slug: string
     .where(and(eq(team.workspaceId, workspaceId), eq(team.slug, slug)));
   if (!t) return null;
 
+  const finished = alias(delivery, "finished");
   const [agents, playbooks, deliveries, messages, presence] = await Promise.all([
     db
       .select({
@@ -152,7 +159,7 @@ export async function getTeamBoard(db: DbOrTx, workspaceId: string, slug: string
         avatar: agent.avatar,
       })
       .from(agent)
-      .where(eq(agent.teamId, t.id))
+      .where(and(eq(agent.teamId, t.id), isNull(agent.archivedAt)))
       .orderBy(asc(agent.position)),
     db
       .select({
@@ -215,9 +222,26 @@ export async function getTeamBoard(db: DbOrTx, workspaceId: string, slug: string
       })
       .from(delivery)
       .innerJoin(request, eq(request.id, delivery.requestId))
-      .where(eq(delivery.teamId, t.id))
-      .orderBy(desc(delivery.createdAt))
-      .limit(60),
+      .where(
+        and(
+          eq(delivery.teamId, t.id),
+          or(
+            inArray(delivery.status, [...OPEN_DELIVERY]),
+            inArray(
+              delivery.id,
+              db
+                .select({ id: finished.id })
+                .from(finished)
+                .where(
+                  and(eq(finished.teamId, t.id), notInArray(finished.status, [...OPEN_DELIVERY])),
+                )
+                .orderBy(desc(finished.createdAt))
+                .limit(BOARD_FINISHED),
+            ),
+          ),
+        ),
+      )
+      .orderBy(desc(delivery.createdAt)),
     getRoomMessages(db, t.roomId),
     getPresence(db, workspaceId),
   ]);
@@ -333,6 +357,7 @@ export async function getAgentProfile(db: DbOrTx, workspaceId: string, agentId: 
       model: agent.model,
       fallbackModel: agent.fallbackModel,
       style: agent.style,
+      archivedAt: agent.archivedAt,
       teamName: team.name,
       teamSlug: team.slug,
     })
@@ -449,11 +474,7 @@ export async function getTeamMetrics(db: DbOrTx, teamId: string) {
       delivered: sql<number>`count(*) filter (where ${delivery.status} = 'delivered')::int`,
       firstPass: sql<number>`count(*) filter (where ${delivery.status} = 'delivered' and ${delivery.adjustmentCount} = 0)::int`,
       // Everything the board shows under "Needs you": reviews, failures, checkpoints and tools.
-      waiting: sql<number>`count(*) filter (where ${delivery.status} = 'awaiting_approval'
-        or (${delivery.status} = 'in_progress' and (${request.status} = 'failed' or exists (
-          select 1 from ${approval}
-          where ${approval.deliveryId} = ${delivery.id} and ${approval.status} = 'pending'
-            and ${approval.kind} in ('checkpoint', 'tool')))))::int`,
+      waiting: sql<number>`count(*) filter (where ${waitsOnPerson})::int`,
     })
     .from(delivery)
     .innerJoin(request, eq(request.id, delivery.requestId))

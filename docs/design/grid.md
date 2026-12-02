@@ -6,11 +6,11 @@ and edges line up from page to page. The visual direction lives in the
 
 ## Regions (desktop, ≥ 1024 px)
 
-| Region                              | Width                   | Behavior                                                                                      |
-| ----------------------------------- | ----------------------- | --------------------------------------------------------------------------------------------- |
-| Sidebar                             | 248 px, or a 68 px rail | Collapses with the panel button; the choice is remembered per browser. ⌘K focuses its search. |
-| Content                             | fluid                   | Scrolls on its own; the window never scrolls.                                                 |
-| Side panel (room, delivery details) | 360 px                  | Fixed; scrolls on its own.                                                                    |
+| Region                              | Width                   | Behavior                                                                                                                                |
+| ----------------------------------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Sidebar                             | 248 px, or a 68 px rail | Collapses with the panel button; the choice is remembered per browser. ⌘K focuses its search. Below 768 px it is a top bar with a menu. |
+| Content                             | fluid                   | Scrolls on its own; the window never scrolls.                                                                                           |
+| Side panel (room, delivery details) | 360 px                  | Fixed; scrolls on its own.                                                                                                              |
 
 Below 1024 px the regions stack and the page scrolls normally.
 

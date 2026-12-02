@@ -111,6 +111,21 @@ test("Enter twice in the docked box sends one request", async () => {
   await expect(cards).toHaveCount(before + 1);
 });
 
+test("on a phone the menu stays folded until you open it", async () => {
+  const desktop = page.viewportSize();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/teams/content-seo");
+  const hire = page.getByRole("link", { name: "Hire a team" });
+  await expect(page.getByRole("heading", { name: "Content & SEO", level: 1 })).toBeInViewport();
+  await expect(hire).toBeHidden();
+  await page.getByRole("button", { name: "Open menu" }).click();
+  await hire.click();
+  await expect(page).toHaveURL(/\/hire$/);
+  await expect(page.getByRole("button", { name: "Open menu" })).toBeVisible();
+  await expect(hire).toBeHidden();
+  if (desktop) await page.setViewportSize(desktop);
+});
+
 test("stops at a checkpoint until you say go on", async () => {
   await page.goto("/teams/content-seo");
   await ask("A case study about a bakery that doubled online orders", "Case study");

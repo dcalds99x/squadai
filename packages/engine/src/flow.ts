@@ -7,8 +7,13 @@
  * These helpers are pure, so the runner can replay a flow deterministically
  * when it resumes after a pause or a crash.
  */
-import { FLOW_STEP_KINDS, type FlowStepKind, MAX_REVIEW_ROUNDS } from "@squadai/core";
-import type { PlaybookStepDef } from "@squadai/db";
+import {
+  FLOW_STEP_KINDS,
+  type FlowStepKind,
+  MAX_REVIEW_ROUNDS,
+  type PlaybookMode,
+} from "@squadai/core";
+import type { PlaybookStepDef, RequestFlow } from "@squadai/db";
 
 export type FlowStep = PlaybookStepDef & { kind: FlowStepKind };
 
@@ -28,6 +33,31 @@ export function resolveFlow(steps: PlaybookStepDef[]): FlowStep[] {
           ? "review"
           : "draft"),
   }));
+}
+
+/** A flow fixed by a delivery type, as opposed to one the lead plans. */
+export type FixedFlow = RequestFlow & { mode: PlaybookMode; requiresApproval: boolean };
+
+/** The copy of a delivery type that a request keeps. */
+export function flowOf(playbook: {
+  name: string;
+  steps: PlaybookStepDef[];
+  mode: PlaybookMode;
+  requiresApproval: boolean;
+}): FixedFlow {
+  return {
+    title: playbook.name,
+    steps: playbook.steps,
+    mode: playbook.mode,
+    requiresApproval: playbook.requiresApproval,
+  };
+}
+
+/** The request's fixed flow, or null when the lead plans the work. */
+export function fixedFlow(flow: RequestFlow | null): FixedFlow | null {
+  return flow?.mode
+    ? { ...flow, mode: flow.mode, requiresApproval: flow.requiresApproval ?? true }
+    : null;
 }
 
 /** The kinds that write the delivery. A revision only re-runs these. */

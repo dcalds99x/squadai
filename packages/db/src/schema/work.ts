@@ -15,7 +15,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { user } from "./auth.ts";
 import { approvalStatus, deliveryStatus, requestStatus, stepStatus } from "./enums.ts";
-import { agent, type PlaybookStepDef, playbook, team, workspace } from "./office.ts";
+import { agent, playbook, type RequestFlow, team, workspace } from "./office.ts";
 
 const id = () => uuid().primaryKey().defaultRandom();
 const createdAt = () => timestamp({ withTimezone: true }).defaultNow().notNull();
@@ -34,10 +34,11 @@ export const request = pgTable(
     requestedBy: text().references(() => user.id, { onDelete: "set null" }),
     prompt: text().notNull(),
     /**
-     * The steps the team lead chose for a request without a playbook. Kept so a
-     * revision follows the same flow and the delivery page can show it.
+     * The steps this request follows: copied from its delivery type when it is
+     * made, or chosen by the team lead when it has none (null until planned).
+     * Resumes and revisions read this copy, never the delivery type.
      */
-    flow: jsonb().$type<{ title: string; steps: PlaybookStepDef[] }>(),
+    flow: jsonb().$type<RequestFlow>(),
     status: requestStatus().notNull().default("queued"),
     createdAt: createdAt(),
   },

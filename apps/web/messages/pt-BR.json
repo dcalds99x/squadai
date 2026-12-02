@@ -38,6 +38,8 @@
     "noMatch": "Nenhum time encontrado.",
     "collapse": "Recolher menu",
     "expand": "Abrir menu",
+    "openMenu": "Abrir menu",
+    "closeMenu": "Fechar menu",
     "working": "trabalhando agora"
   },
   "status": {
@@ -609,7 +611,13 @@
     "empty_message": "Escreva uma mensagem.",
     "team_not_found": "Time não encontrado.",
     "message_not_sent": "Não consegui enviar a mensagem.",
-    "delivery_closed": "Esta entrega já foi concluída ou cancelada."
+    "delivery_closed": "Esta entrega já foi concluída ou cancelada.",
+    "agent_not_found": "Não encontramos essa pessoa no time.",
+    "agent_is_lead": "Essa pessoa lidera o time. Escolha outra liderança antes.",
+    "agent_in_flow": "Um tipo de entrega usa essa pessoa. Mude as etapas dele antes.",
+    "agent_has_work": "Essa pessoa ainda tem trabalho para terminar. Espere ou cancele antes.",
+    "playbook_not_found": "Não encontramos esse tipo de entrega.",
+    "last_playbook": "Um time precisa de pelo menos um tipo de entrega."
   },
   "modelPicker": {
     "provider": "Provedor",

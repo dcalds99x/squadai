@@ -1,5 +1,5 @@
 import { computeOfficeMetrics, type OfficeMetrics } from "@squadai/core";
-import { and, asc, eq, gte, sql } from "drizzle-orm";
+import { and, asc, eq, gte, isNull, sql } from "drizzle-orm";
 import type { DbOrTx } from "../client.ts";
 import {
   agent,
@@ -10,9 +10,11 @@ import {
   llmCall,
   message,
   playbook,
+  request,
   room,
   team,
 } from "../schema/index.ts";
+import { waitsOnPerson } from "./waiting.ts";
 
 export interface SidebarTeam {
   id: string;
@@ -30,7 +32,7 @@ export interface SidebarDepartment {
   teams: SidebarTeam[];
 }
 
-/** Departments and their teams, with how many deliveries wait on a person. */
+/** Departments and their teams, with how much of their work waits on a person. */
 export async function getSidebar(db: DbOrTx, workspaceId: string): Promise<SidebarDepartment[]> {
   const rows = await db
     .select({
@@ -42,7 +44,8 @@ export async function getSidebar(db: DbOrTx, workspaceId: string): Promise<Sideb
       color: team.color,
       waiting: sql<number>`(
         select count(*)::int from ${delivery}
-        where ${delivery.teamId} = ${team.id} and ${delivery.status} = 'awaiting_approval'
+        join ${request} on ${request.id} = ${delivery.requestId}
+        where ${delivery.teamId} = ${team.id} and ${waitsOnPerson}
       )`,
       working: sql<boolean>`exists(
         select 1 from "request" r where r.team_id = ${team.id} and r.status = 'running'
@@ -90,7 +93,7 @@ export async function getTeamsWithAgents(db: DbOrTx, workspaceId: string) {
     })
     .from(team)
     .innerJoin(department, eq(department.id, team.departmentId))
-    .innerJoin(agent, eq(agent.teamId, team.id))
+    .innerJoin(agent, and(eq(agent.teamId, team.id), isNull(agent.archivedAt)))
     .where(eq(team.workspaceId, workspaceId))
     .orderBy(asc(team.createdAt), asc(agent.position));
 
@@ -154,7 +157,7 @@ export async function getTeamPage(db: DbOrTx, workspaceId: string, slug: string)
         avatar: agent.avatar,
       })
       .from(agent)
-      .where(eq(agent.teamId, found.id))
+      .where(and(eq(agent.teamId, found.id), isNull(agent.archivedAt)))
       .orderBy(asc(agent.position)),
     db
       .select({ key: playbook.key, name: playbook.name, description: playbook.description })
